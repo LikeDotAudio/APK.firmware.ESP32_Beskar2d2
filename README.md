@@ -51,3 +51,7 @@ One command for every check: the `/sensors` contract (`tools/check_sensors_contr
 ## Safety
 
 The HTTP API drives motors and has **no authentication**: anyone on the same Wi-Fi network can move the droid. Use it on a network you control. `/emergency_stop` disables and brakes the BLDC and stops both L298 motors.
+
+<!-- wiki:smoke -->
+**Smoke test** — ✅ PASS 1/1 since 2026-10-31 00:39 EDT — [results](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md)
+<!-- /wiki:smoke -->

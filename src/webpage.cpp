@@ -660,7 +660,13 @@ void handleBldcControl() {
   if (server.hasArg("enable")) {
     String enable_cmd = server.arg("enable");
     if (enable_cmd == "toggle") {
-      enable_bldc_motor();
+      // A toggle: it used to call enable_bldc_motor() unconditionally, so the
+      // page's Enable/Disable button could never disable the motor.
+      if (is_bldc_motor_enabled()) {
+        disable_bldc_motor();
+      } else {
+        enable_bldc_motor();
+      }
     }
   }
   if (server.hasArg("brake")) {
@@ -829,14 +835,27 @@ void setup_web_server() {
   Serial.print("Connecting to WiFi: ");
   Serial.println(ssid);
   WiFi.begin(ssid, password);
-  while (WiFi.status() != WL_CONNECTED) {
+  // A BOUNDED wait. This used to loop until connected, so a board out of
+  // range of its network never reached loop(): no sensor reads, no OLED, and
+  // the motors left in whatever state setup() put them. Now it gives up after
+  // WIFI_CONNECT_TIMEOUT_MS and carries on; the ESP32 core keeps retrying in
+  // the background and the server answers once the link comes up.
+  const unsigned long wifi_wait_started = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - wifi_wait_started < WIFI_CONNECT_TIMEOUT_MS) {
     delay(500);
     Serial.print(".");
   }
   Serial.println("");
-  Serial.println("WiFi connected.");
-  Serial.print("IP Address: ");
-  Serial.println(WiFi.localIP());
+  // Identity is the MAC, never the IP (DHCP hands the IP out again).
+  Serial.print("MAC Address: ");
+  Serial.println(WiFi.macAddress());
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.println("WiFi connected.");
+    Serial.print("IP Address: ");
+    Serial.println(WiFi.localIP());
+  } else {
+    Serial.println("WiFi NOT connected yet; continuing without it (the core keeps retrying).");
+  }
   Serial.print("Port: ");
   Serial.println(80);
 

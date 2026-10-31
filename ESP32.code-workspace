@@ -1,11 +1,7 @@
 {
 	"folders": [
 		{
-			"path": ".."
-		},
-		{
-			"name": "Dev Hello world for peripherals",
-			"path": "../Dev Hello world for peripherals"
+			"path": "."
 		}
 	],
 	"settings": {

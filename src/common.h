@@ -72,6 +72,9 @@
 #define DEBUG_PRINT_INTERVAL_MS 5000 // Print "Skipping reads" messages every 5 seconds
 #define IS_I2C_SCANNER_ENABLED true // Set to true to enable I2C scanner, false to disable
 
+// --- Wi-Fi ---
+#define WIFI_CONNECT_TIMEOUT_MS 20000 // setup() stops waiting for Wi-Fi after this; the loop must run regardless
+
 
 // --- Data Structure for Sensor Readings ---
 // This struct will hold all collected sensor data
@@ -144,6 +147,7 @@ void apply_bldc_brake();
 void release_bldc_brake();
 void enable_bldc_motor();
 void disable_bldc_motor();
+bool is_bldc_motor_enabled(); // the level last driven onto BLDC_STOP_PIN
 
 // Hall Sensors
 bool init_hall_sensors(); // MODIFIED to return bool

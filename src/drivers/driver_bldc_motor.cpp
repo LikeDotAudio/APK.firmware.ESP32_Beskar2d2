@@ -1,6 +1,12 @@
 #include <Arduino.h>
 #include "common.h"
 
+// What the STOP pin was last driven to. Kept here because digitalRead() of an
+// OUTPUT pin on the ESP32 does not reliably read back the level it drives.
+static bool bldc_motor_enabled = false;
+
+bool is_bldc_motor_enabled() { return bldc_motor_enabled; }
+
 bool init_bldc_motor_driver() { // MODIFIED to return bool
   Serial.print("BLDC_INIT: Initializing BLDC Motor Driver Pins...");
   pinMode(BLDC_PWM_PIN, OUTPUT);
@@ -21,7 +27,9 @@ bool init_bldc_motor_driver() { // MODIFIED to return bool
 }
 
 void set_bldc_speed(int speed) { // speed 0-255
-  ledcWrite(BLDC_PWM_CHANNEL, speed);
+  // The one place the 0-255 duty range is enforced: every caller (the web
+  // handlers included) passes whatever it was given.
+  ledcWrite(BLDC_PWM_CHANNEL, constrain(speed, 0, 255));
   // Serial.print("BLDC Speed set to: "); Serial.println(speed); // Commented out for less verbose output
 }
 
@@ -46,10 +54,12 @@ void release_bldc_brake() {
 
 void enable_bldc_motor() {
   digitalWrite(BLDC_STOP_PIN, HIGH); // Assuming HIGH enables the motor
+  bldc_motor_enabled = true;
   Serial.println("BLDC Motor Enabled.");
 }
 
 void disable_bldc_motor() {
   digitalWrite(BLDC_STOP_PIN, LOW); // Assuming LOW disables/stops the motor
+  bldc_motor_enabled = false;
   Serial.println("BLDC Motor Disabled.");
 }

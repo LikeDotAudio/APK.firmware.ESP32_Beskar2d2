@@ -17,11 +17,13 @@
  *   - `pre_upload_erase.py` forces a FULL FLASH ERASE before every upload. That
  *     is deliberate — a partial flash across a partition-table change bricks the
  *     boot — and it means every upload also wipes NVS and SPIFFS.
- *   - `upload_port = COM5` is hardcoded. It is a Windows port name and it is
- *     wrong on any other machine.
+ *   - NO upload port is declared. PlatformIO auto-detects it; name one for a
+ *     single run with `PLATFORMIO_UPLOAD_PORT=/dev/ttyUSB0 pio run -t upload`.
+ *     (It was a hardcoded Windows `COM5` until PLAN-136.02.)
  *
- * This is the ONE copy. `APK:Softapps/Beskar2d2.com/Software/ESP32/` held a
- * content-identical second one until 2026-08-29; `APK:BareMetal/` owns firmware.
+ * This is the ONE copy, its own repository (APK.firmware.ESP32_Beskar2d2),
+ * mounted as the NODE.BareMetal submodule FIRMWARE/ESP32_Beskar2d2. The
+ * Beskar2d2 site's Software/ held stale second copies until 2026-10-30.
  */
 
 #include <Wire.h>             // Required for I2C communication

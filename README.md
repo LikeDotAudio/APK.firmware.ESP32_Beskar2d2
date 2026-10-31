@@ -9,9 +9,9 @@ The body-controller firmware for **Beskar2D2**, the full-size astromech droid wh
 | **Board** | `wemos_d1_mini32` (ESP32), `framework = arduino`, platform `espressif32@^6` (Arduino-ESP32 2.x core) |
 | **Source** | `src/` (entry `src/main.cpp`; pins, addresses and mux channels in `src/common.h`), `include/` |
 | **Repository** | private `LikeDotAudio/APK.firmware.ESP32_Beskar2d2`, mounted in the APK.audio monorepo as the NODE.BareMetal submodule `FIRMWARE/ESP32_Beskar2d2` |
-| **Version** | `FW_VERSION` in `lib/beskar_core/src/firmware_version.h` (now `0.2.0`), printed at boot and returned in `/sensors` as `fw` |
-| **Network** | HTTP on `:80` — `/` (the control page), `/chart.min.js` (Chart.js, served from flash), `/sensors` (JSON, shape `v: 1`), `/bldc`, `/l298_m1`, `/l298_m2`, `/set_param`, `/action`, `/emergency_stop`, `/calibrate_imu` |
-| **On the APK.audio bus** | no — it speaks HTTP only (see [ARCHITECTURE](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/ARCHITECTURE.md)) |
+| **Version** | `FW_VERSION` in `lib/beskar_core/src/firmware_version.h` (now `0.3.0`), printed at boot and returned in `/sensors` as `fw` |
+| **HTTP** (`:80`) | reads, `GET`, no token: `/` (the control page), `/chart.min.js` (Chart.js, served from flash), `/sensors` (JSON, shape `v: 1`). Control, `POST` + `X-Api-Token`: `/bldc`, `/l298_m1`, `/l298_m2`, `/set_param`, `/action`, `/emergency_stop`, `/calibrate_imu` |
+| **On the APK.audio bus** | telemetry only: retained `BareMetalTelemetry` tables under `APK.audio/System/BareMetal/ESP32/<MAC>/…` (the DATA.ESP32 module topics), status `online` with an `offline` Last Will at `…/identity/heartbeat`. It subscribes to nothing; control stays HTTP (see [ARCHITECTURE](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/ARCHITECTURE.md)) |
 
 **Wiki:** [Documentation/README.md](Documentation/README.md) — principles, architecture, delivery, the audit.
 
@@ -20,7 +20,7 @@ The body-controller firmware for **Beskar2D2**, the full-size astromech droid wh
 You need [PlatformIO](https://platformio.org/) (`pipx install platformio`, or the VS Code extension) and a USB cable to the board.
 
 ```sh
-cp include/secrets.h.example include/secrets.h   # once; fill in WIFI_SSID / WIFI_PASSWORD
+cp include/secrets.h.example include/secrets.h   # once; fill in Wi-Fi, API_TOKEN, and the broker (MQTT_HOST "" = no bus)
 pio run                                          # build
 pio run -t upload                                # FULL flash erase, then upload (see below)
 pio device monitor                               # serial log at 115200
@@ -29,7 +29,7 @@ PLATFORMIO_UPLOAD_PORT=/dev/ttyUSB0 pio run -t upload   # name the port for one 
 
 What `platformio.ini` decides, and why it matters:
 
-- **`include/secrets.h` is yours and gitignored.** `src/webpage.cpp` includes it for `WIFI_SSID` and `WIFI_PASSWORD`; `include/secrets.h.example` is the template and carries no values. The build fails without it — on purpose. Never commit it. The Beskar2d2 site's scratch sketch (`Software/ESP32/Hello world webserver/` in `REMOTE.Beskar2d2.com`) reads its credentials the same way.
+- **`include/secrets.h` is yours and gitignored.** It holds `WIFI_SSID`/`WIFI_PASSWORD`, `API_TOKEN` (the HTTP control token), and the bus settings `MQTT_HOST`/`MQTT_PORT`/`MQTT_USER`/`MQTT_PASSWORD`/`NTP_SERVER`; `include/secrets.h.example` is the template and carries no real values. The build fails without it, or without any of those names — on purpose. A secrets.h written before 0.3.0 needs the two new sections copied in. Never commit it. The Beskar2d2 site's scratch sketch (`Software/ESP32/Hello world webserver/` in `REMOTE.Beskar2d2.com`) reads its credentials the same way.
 - **A custom partition table.** `partitions.csv` gives `app0` 3 MB and SPIFFS 960 KB, because the stock table cannot hold this binary. Changing it changes the flash map.
 - **Every upload erases the whole flash first.** `pre_upload_erase.py` (an `extra_scripts` pre-hook) runs `esptool.py erase_flash` on the port PlatformIO resolved, so a partial flash across a partition-table change cannot brick the boot. It also wipes NVS and SPIFFS each time.
 - **No upload port is declared.** PlatformIO auto-detects it; `PLATFORMIO_UPLOAD_PORT` names one without editing a tracked file.
@@ -42,7 +42,7 @@ On boot the serial log prints each peripheral's probe result, then the board's *
 ./check.sh
 ```
 
-One command for every check: the `/sensors` contract (`tools/check_sensors_contract.py` — the keys the formatter emits against the keys the page reads), the embedded Chart.js against its pinned sha256 (`tools/embed_chartjs.py --check`), then — when PlatformIO is `pio` on `PATH` or named by `$PIO` — the host unit tests (`pio test -e native`, Unity, `test/test_core`) and the board build (`pio run`). Without PlatformIO the last two are skipped with a warning.
+One command for every check: the `/sensors` contract (`tools/check_sensors_contract.py` — the keys the formatter emits against the keys the page reads), the embedded Chart.js against its pinned sha256 (`tools/embed_chartjs.py --check`), then — when PlatformIO is `pio` on `PATH` or named by `$PIO` — the host unit tests (`pio test -e native`, Unity, `test/test_core` and `test/test_bus`: 21 cases) and the board build (`pio run`). Without PlatformIO the last two are skipped with a warning.
 
 The page works without internet: Chart.js 3.9.1 is embedded gzipped in `include/chartjs_gz.h`, generated and sha256-verified by `tools/embed_chartjs.py`.
 
@@ -53,7 +53,11 @@ The page works without internet: Chart.js 3.9.1 is embedded gzipped in `include/
 
 ## Safety
 
-The HTTP API drives motors and has **no authentication**: anyone on the same Wi-Fi network can move the droid. Use it on a network you control. `/emergency_stop` disables and brakes the BLDC and stops both L298 motors.
+Every route that moves anything is a `POST` that must carry `X-Api-Token: <API_TOKEN>`; a missing or wrong token gets `401`, a `GET` gets `405`. A board built with the example's `change-me` (or an empty token) refuses every write. The page asks for the token once and keeps it in that browser's `localStorage`. By the owner's decision this includes `/emergency_stop`: **without the token the page cannot stop the motors** — cutting power is the stop that needs no token. The token travels in clear over plain HTTP, so it keeps out the rest of the network, not someone capturing its traffic.
+
+```sh
+curl -X POST -H "X-Api-Token: $TOKEN" "http://<ip>/emergency_stop"
+```
 
 <!-- wiki:smoke -->
 **Smoke test** — ✅ PASS 1/1 since 2026-10-31 00:39 EDT — [results](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md)

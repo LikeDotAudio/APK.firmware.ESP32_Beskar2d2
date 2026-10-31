@@ -75,6 +75,12 @@
 // --- Wi-Fi ---
 #define WIFI_CONNECT_TIMEOUT_MS 20000 // setup() stops waiting for Wi-Fi after this; the loop must run regardless
 
+// --- The bus (src/bus.cpp; broker and credentials in include/secrets.h) ---
+#define TELEMETRY_INTERVAL_MS 5000 // how often every telemetry table is republished
+#define BUS_RETRY_MS 10000         // back-off between broker connect attempts
+#define BUS_SOCKET_TIMEOUT_S 2     // PubSubClient socket timeout
+// BUS_DOC_MAX (the largest retained document) is in lib/beskar_core/src/bus_topics.h, where a test checks it.
+
 
 // --- Data Structure for Sensor Readings ---
 // SensorData lives in lib/beskar_core (no Arduino dependency) so the native
@@ -157,6 +163,10 @@ void set_l298_motor2(int speed, bool forward); // 0-255
 
 // Data Collation
 void collect_all_sensor_data();
+
+// The bus (telemetry only)
+void setup_bus();
+void handle_bus();
 
 // Web Server Functionality
 void setup_web_server();

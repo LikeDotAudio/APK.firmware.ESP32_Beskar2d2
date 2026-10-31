@@ -259,6 +259,9 @@ void setup() {
   setup_web_server(); // Web server setup doesn't return bool, assumes success or handles internally.
   Serial.println("SETUP: Web server setup complete.");
 
+  // The bus needs the MAC (its node id), so it comes after Wi-Fi has started.
+  setup_bus();
+
 
   if (system_ready_critical) {
     Serial.println("SETUP: All essential hardware initialized successfully!");
@@ -279,4 +282,7 @@ void loop() {
 
   // Handle web clients
   handle_web_clients();
+
+  // Keep the bus connection and publish telemetry (no-op when MQTT_HOST is "")
+  handle_bus();
 }

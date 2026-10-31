@@ -12,12 +12,12 @@ REMOTE.Beskar2d2.com  (the droid's site + build record; Software/README.md point
 NODE.BareMetal        (owns firmware in APK.audio; FIRMWARE/ is MCU projects, no shared build)
   └─ FIRMWARE/ESP32_Beskar2d2   ← this repository (submodule)
         │  USB serial: flash + 115200 log
-        │  Wi-Fi: HTTP :80
-        ▼
-   a browser on the same network
+        │  Wi-Fi: HTTP :80 (control: POST + X-Api-Token)     MQTT :1883 (telemetry only, retained)
+        ▼                                                    ▼
+   a browser on the same network                      the APK.audio broker (DATABUS.Broker.MQTT)
 ```
 
-It shares no build, no file and no runtime link with the terminal-node container. It is **not on the APK.audio MQTT bus**: the NODE.BareMetal ESP32 taxonomy describes the topics an ESP32 node would use (`APK.audio/System/BareMetal/ESP32/<node>/status|config|control|identify`), and this board does not speak them yet.
+It shares no build, no file and no runtime link with the terminal-node container. On the APK.audio bus it publishes **telemetry only** (see *The bus* below) and subscribes to nothing; every control stays on HTTP.
 
 ## Hardware it owns
 
@@ -41,7 +41,7 @@ PWM is the ESP32 LEDC peripheral at 5 kHz, 8 bit; the drivers clamp every duty t
 
 `setup()` (`src/main.cpp`): serial → `Wire.begin` → create the I2C objects → bring up the mux; only if it answers, scan each channel and probe OLED, proximity, IMU (then calibrate) and INA219s → motor drivers and Hall interrupts (not I2C, always tried) → `setup_web_server()`. Each probe sets an `is_*_initialized` flag; a failed probe leaves its pointer `nullptr`.
 
-`loop()`: `collect_all_sensor_data()` (`src/action_data_collation.cpp`, fills the global `SensorData currentSensorData`, skipping uninitialised parts) → `display_on_oled()` → `handle_web_clients()`. Single-threaded and cooperative: a slow I2C read delays the web server and vice versa.
+`loop()`: `collect_all_sensor_data()` (`src/action_data_collation.cpp`, fills the global `SensorData currentSensorData`, skipping uninitialised parts) → `display_on_oled()` → `handle_web_clients()` → `handle_bus()`. Single-threaded and cooperative: a slow I2C read delays the web server and vice versa.
 
 ## The HTTP surface
 
@@ -49,23 +49,47 @@ PWM is the ESP32 LEDC peripheral at 5 kHz, 8 bit; the drivers clamp every duty t
 
 | Path | Effect |
 |---|---|
-| `/` | the control page (HTML/CSS/JS in a raw string literal) |
-| `/chart.min.js` | Chart.js 3.9.1 from flash (`include/chartjs_gz.h`, gzipped PROGMEM, `Content-Encoding: gzip`), so the page needs no internet |
-| `/sensors` | JSON written by `format_sensors_json()` — `v` (shape version, 1), `fw` (`FW_VERSION`), then 21 readings including the 24 V supply (`power24vVoltage`, `power24vCurrent`); a NaN reading is `null`. The page polls it |
-| `/bldc?speed=&direction=forward\|reverse&enable=toggle&brake=apply\|release` | BLDC control |
-| `/l298_m1`, `/l298_m2` `?speed=&direction=` | H-bridge motors |
-| `/set_param?type=bldc_speed\|l298_m1_speed\|l298_m2_speed&value=0..255` | one speed, range-checked (400 outside it) |
-| `/action?command=…` | named commands (enable/disable/forward/reverse/brake for BLDC; stop/forward/reverse per L298 motor) |
-| `/emergency_stop` | disable + brake BLDC, stop both L298 motors |
-| `/calibrate_imu` | re-run the MPU6050 calibration (blocks the loop while it samples) |
+| `GET /` | the control page (HTML/CSS/JS in a raw string literal), with the API-token field |
+| `GET /chart.min.js` | Chart.js 3.9.1 from flash (`include/chartjs_gz.h`, gzipped PROGMEM, `Content-Encoding: gzip`), so the page needs no internet |
+| `GET /sensors` | JSON written by `format_sensors_json()` — `v` (shape version, 1), `fw` (`FW_VERSION`), then 21 readings including the 24 V supply (`power24vVoltage`, `power24vCurrent`); a NaN reading is `null`. The page polls it |
+| `POST /bldc?speed=&direction=forward\|reverse&enable=toggle&brake=apply\|release` | BLDC control |
+| `POST /l298_m1`, `/l298_m2` `?speed=&direction=` | H-bridge motors |
+| `POST /set_param?type=bldc_speed\|l298_m1_speed\|l298_m2_speed&value=0..255` | one speed, range-checked (400 outside it) |
+| `POST /action?command=…` | named commands (enable/disable/forward/reverse/brake for BLDC; stop/forward/reverse per L298 motor) |
+| `POST /emergency_stop` | disable + brake BLDC, stop both L298 motors |
+| `POST /calibrate_imu` | re-run the MPU6050 calibration (blocks the loop while it samples) |
 
-Every request is a `GET`; none is authenticated.
+Reads are `GET` and need nothing. Every `POST` route starts with `authorised()`: a `GET` there is `405` (`Allow: POST`); then `api_token_ok(API_TOKEN, X-Api-Token)` (`lib/beskar_core/src/api_token.h`: exact match, compared over the full length of both strings, and always false when `API_TOKEN` is empty or the example's `change-me`) or `401`. `WebServer` keeps only the headers it was told to (`collectHeaders`), so `X-Api-Token` is registered in `setup_web_server()`. The page sends the header from a token field it keeps in `localStorage`.
 
 `/sensors` adds keys without a bump; renaming or removing one bumps `SENSORS_JSON_VERSION`. `tools/check_sensors_contract.py` checks that every `data.<key>` the page reads is a key the formatter emits.
 
+## The bus
+
+`src/bus.cpp`, PubSubClient over `WiFiClient`, settings from `include/secrets.h` (`MQTT_HOST` `""` = off). Telemetry only: it publishes and never subscribes.
+
+- **Family.** The contracts' `bareMetal` (`contracts/src/topics/builders.ts`), target `ESP32`, **retained** state: `APK.audio/System/BareMetal/ESP32/<node>/<module>`. `<node>` is the Wi-Fi MAC without colons (`A4CF120B7E99`) — identity, never the IP. Topic segments are checked against the contracts' address charset by `bus_topic()`.
+- **Modules.** Each is one DATA.ESP32 manifest's own OcaTable topic (`lib/beskar_core/src/bus_topics.h`; `tools/check_bus_topics.py` checks them against DATA.ESP32 when asked):
+
+| Module | Rows (key · unit) |
+|---|---|
+| `identity/heartbeat` | `status` (`online`), `firmware`, `mac`, `ip` — and the **Last Will**: `status` `offline`, quality `last_will` |
+| `gpio/sensors/proximity` | `front`, `rear` · cm |
+| `gpio/sensors/accelerometer` | `accel_x/y/z` · m/s2, `gyro_x/y/z` · rad/s, `temperature` · C |
+| `gpio/sensors/hall` | `hall_a/b/c`, `rpm` · rpm |
+| `gpio/sensors/voltage_current` | `hbridge1_*`, `hbridge2_*`, `bldc_*`, `supply_24v_*` — `_voltage` · V, `_current` · A |
+| `gpio/motors/bldc` | `enabled` |
+| `time/uptime` | `uptime` · s |
+| `network/wifi_station` | `rssi` · dBm |
+| `diagnostics/heap_and_task_monitor` | `free_heap`, `min_free_heap` · B |
+
+- **Payload.** A bare array of `BareMetalTelemetry` rows (`contracts/src/baremetal-telemetry.ts`): `node`, `key`, `value` (number/string/bool/null), optional `unit` and `quality`, `last_seen` (ISO-8601 UTC). A part that failed its probe reports `value: null, quality: "absent"`; a NaN reading is `null`. Written by `format_telemetry_rows()` (`lib/beskar_core/src/telemetry_rows.cpp`); the documents in the unit tests validate against `contracts/schemas/BareMetalTelemetry.schema.json`.
+- **Status words** are the contracts' BareMetal pair `online` / `offline` (`MONITOR_PROBE_STATUS_VALUES`). The Will is fixed at connect, so its `last_seen` is the connect time: the last moment the board was known alive.
+- **Timing.** Nothing is published until SNTP (`NTP_SERVER`) has set the clock past 2024, since every row needs `last_seen`. Then every `TELEMETRY_INTERVAL_MS` (5 s) all tables are republished; a failed connect waits `BUS_RETRY_MS` (10 s); a connect attempt can block the loop for up to the socket timeout. Client id = the node id (so one broker ACL `pattern` line, `%c`, fits every board), QoS 1 Will, clean session.
+- **Panel.** No panel is published from the board: the DATA.ESP32 manifests are the frames for these topics, and who presents them at `Gui/Panels/<device>` is a handoff (see [IMPROVEMENTS](../%F0%9F%9B%A3Roadmap/IMPROVEMENTS.md)).
+
 ## The logic library
 
-`lib/beskar_core/` (a PlatformIO private library, no Arduino dependency) holds what can be tested off the board: `firmware_version.h` (`FW_VERSION`, `SENSORS_JSON_VERSION`), `sensor_data.h` (`SensorData`), `motor_logic.h` (`clamp_duty()`, `EnableLatch`), `sensors_json.{h,cpp}`. The board build links it; `pio test -e native` builds it for the host with `test/test_core`.
+`lib/beskar_core/` (a PlatformIO private library, no Arduino dependency) holds what can be tested off the board: `firmware_version.h` (`FW_VERSION`, `SENSORS_JSON_VERSION`), `sensor_data.h` (`SensorData`), `motor_logic.h` (`clamp_duty()`, `EnableLatch`), `api_token.h` (`api_token_ok()`), `sensors_json.{h,cpp}`, `bus_topics.h` and `telemetry_rows.{h,cpp}` (topics, node id, the rows, ISO time). The board build links it; `pio test -e native` builds it for the host with `test/test_core` and `test/test_bus`.
 
 ## Files
 
@@ -77,5 +101,6 @@ Every request is a `GET`; none is authenticated.
 | `include/secrets.h.example` | the template for the gitignored `include/secrets.h` |
 | `check.sh`, `tools/check_sensors_contract.py` | every check in one command |
 | `tools/embed_chartjs.py`, `include/chartjs_gz.h` | the pinned, sha256-verified, gzipped Chart.js and its generator (the header is generated; do not edit) |
-| `lib/beskar_core/`, `test/test_core/` | the host-testable logic and its Unity tests (`[env:native]`) |
+| `lib/beskar_core/`, `test/test_core/`, `test/test_bus/` | the host-testable logic and its Unity tests (`[env:native]`) |
+| `src/bus.cpp`, `tools/check_bus_topics.py` | the MQTT telemetry publisher, and the opt-in check of its topics against DATA.ESP32 |
 | `ESP32.code-workspace` | VS Code workspace for this folder only |

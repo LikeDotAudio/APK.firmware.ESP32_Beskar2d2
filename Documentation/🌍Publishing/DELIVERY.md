@@ -81,6 +81,7 @@ The exact documents `test/test_bus` asserts (a four-row table, the Will, `[]`) w
 - The panel at `Gui/Panels/<device>`, the broker ACL entry for this board, and a contracts schema for its status table — handoffs (see [IMPROVEMENTS](../%F0%9F%9B%A3Roadmap/IMPROVEMENTS.md)).
 
 ## Delivered from the 2026-10-30 audit
+- **Bus handoffs landed** (2026-10-31): contracts `bareMetalEsp32Heartbeat` + `Esp32HeartbeatSchema` and the `absent`/`last_will` qualities (root 16a7ec2fa); broker identity `apkaudio-esp32` with `pattern write APK.audio/System/BareMetal/ESP32/%c/#` (DATABUS.Broker.MQTT 55dd924), minted into the envelope as `APK_MQTT_ESP32_PASSWORD` and live on the bench broker; DATA.ESP32 marks the nine modules `phase: live` with `implemented_by` this repo (esp32-v0.3.1, reader fix esp32-v0.3.2); NODE.BareMetal presents `Gui/Panels/ESP32-<node>` from the live manifests while the heartbeat says online (080a497).
 
 Each item is one finding in [🔍Audits/ARCHITECTURE-AUDIT.md](../%F0%9F%94%8DAudits/ARCHITECTURE-AUDIT.md). Everything below is compiled for the board and tested on the host by `./check.sh` (PlatformIO 6.2.0 in a user-space venv), exit 0 on 2026-10-31. Nothing was flashed: no board is attached to this bench.
 

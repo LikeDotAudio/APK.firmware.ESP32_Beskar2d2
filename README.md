@@ -9,7 +9,8 @@ The body-controller firmware for **Beskar2D2**, the full-size astromech droid wh
 | **Board** | `wemos_d1_mini32` (ESP32), `framework = arduino`, platform `espressif32@^6` (Arduino-ESP32 2.x core) |
 | **Source** | `src/` (entry `src/main.cpp`; pins, addresses and mux channels in `src/common.h`), `include/` |
 | **Repository** | private `LikeDotAudio/APK.firmware.ESP32_Beskar2d2`, mounted in the APK.audio monorepo as the NODE.BareMetal submodule `FIRMWARE/ESP32_Beskar2d2` |
-| **Network** | HTTP on `:80` — `/` (the control page), `/sensors` (JSON), `/bldc`, `/l298_m1`, `/l298_m2`, `/set_param`, `/action`, `/emergency_stop`, `/calibrate_imu` |
+| **Version** | `FW_VERSION` in `lib/beskar_core/src/firmware_version.h` (now `0.2.0`), printed at boot and returned in `/sensors` as `fw` |
+| **Network** | HTTP on `:80` — `/` (the control page), `/chart.min.js` (Chart.js, served from flash), `/sensors` (JSON, shape `v: 1`), `/bldc`, `/l298_m1`, `/l298_m2`, `/set_param`, `/action`, `/emergency_stop`, `/calibrate_imu` |
 | **On the APK.audio bus** | no — it speaks HTTP only (see [ARCHITECTURE](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/ARCHITECTURE.md)) |
 
 **Wiki:** [Documentation/README.md](Documentation/README.md) — principles, architecture, delivery, the audit.
@@ -41,7 +42,9 @@ On boot the serial log prints each peripheral's probe result, then the board's *
 ./check.sh
 ```
 
-One command for every check: the `/sensors` contract (`tools/check_sensors_contract.py` — the JSON the firmware emits against the keys its own page reads; needs only `python3`), then `pio run` and `pio test` when PlatformIO is on `PATH`. Without PlatformIO those two are skipped with a warning. There are no unit-test suites under `test/` yet.
+One command for every check: the `/sensors` contract (`tools/check_sensors_contract.py` — the keys the formatter emits against the keys the page reads), the embedded Chart.js against its pinned sha256 (`tools/embed_chartjs.py --check`), then — when PlatformIO is `pio` on `PATH` or named by `$PIO` — the host unit tests (`pio test -e native`, Unity, `test/test_core`) and the board build (`pio run`). Without PlatformIO the last two are skipped with a warning.
+
+The page works without internet: Chart.js 3.9.1 is embedded gzipped in `include/chartjs_gz.h`, generated and sha256-verified by `tools/embed_chartjs.py`.
 
 ## Where it plugs in
 

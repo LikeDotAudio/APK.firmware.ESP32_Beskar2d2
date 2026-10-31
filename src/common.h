@@ -77,20 +77,10 @@
 
 
 // --- Data Structure for Sensor Readings ---
-// This struct will hold all collected sensor data
-struct SensorData {
-  float frontProximityCm;
-  float rearProximityCm;
-  float accelX, accelY, accelZ;
-  float gyroX, gyroY, gyroZ;
-  float temperature; // MPU6050 internal temperature
-  float hbridge1Voltage, hbridge1Current;
-  float hbridge2Voltage, hbridge2Current;
-  float bldcVoltage, bldcCurrent;
-  float power24vVoltage, power24vCurrent; // ADDED: For 24V power supply
-  int hall_state_a, hall_state_b, hall_state_c; // Raw Hall sensor states
-  float bldc_rpm;
-};
+// SensorData lives in lib/beskar_core (no Arduino dependency) so the native
+// unit tests can build the /sensors formatter against it.
+#include "sensor_data.h"
+#include "firmware_version.h"
 
 extern SensorData currentSensorData; // Declare a global instance
 
@@ -148,6 +138,7 @@ void release_bldc_brake();
 void enable_bldc_motor();
 void disable_bldc_motor();
 bool is_bldc_motor_enabled(); // the level last driven onto BLDC_STOP_PIN
+void toggle_bldc_motor_enable(); // flips it (the page's Enable/Disable button)
 
 // Hall Sensors
 bool init_hall_sensors(); // MODIFIED to return bool

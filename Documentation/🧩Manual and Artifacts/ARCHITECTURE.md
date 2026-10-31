@@ -49,8 +49,9 @@ PWM is the ESP32 LEDC peripheral at 5 kHz, 8 bit; the drivers clamp every duty t
 
 | Path | Effect |
 |---|---|
-| `/` | the control page (HTML/CSS/JS in a raw string literal; charts from Chart.js 3.9.1 on jsDelivr, so the browser needs internet) |
-| `/sensors` | JSON of `currentSensorData` — 19 keys, hand-assembled; the page polls it |
+| `/` | the control page (HTML/CSS/JS in a raw string literal) |
+| `/chart.min.js` | Chart.js 3.9.1 from flash (`include/chartjs_gz.h`, gzipped PROGMEM, `Content-Encoding: gzip`), so the page needs no internet |
+| `/sensors` | JSON written by `format_sensors_json()` — `v` (shape version, 1), `fw` (`FW_VERSION`), then 21 readings including the 24 V supply (`power24vVoltage`, `power24vCurrent`); a NaN reading is `null`. The page polls it |
 | `/bldc?speed=&direction=forward\|reverse&enable=toggle&brake=apply\|release` | BLDC control |
 | `/l298_m1`, `/l298_m2` `?speed=&direction=` | H-bridge motors |
 | `/set_param?type=bldc_speed\|l298_m1_speed\|l298_m2_speed&value=0..255` | one speed, range-checked (400 outside it) |
@@ -60,16 +61,21 @@ PWM is the ESP32 LEDC peripheral at 5 kHz, 8 bit; the drivers clamp every duty t
 
 Every request is a `GET`; none is authenticated.
 
-The page and `/sensors` are one contract kept in one file; `tools/check_sensors_contract.py` checks that every `data.<key>` the page reads is a key `handleSensorData()` emits.
+`/sensors` adds keys without a bump; renaming or removing one bumps `SENSORS_JSON_VERSION`. `tools/check_sensors_contract.py` checks that every `data.<key>` the page reads is a key the formatter emits.
+
+## The logic library
+
+`lib/beskar_core/` (a PlatformIO private library, no Arduino dependency) holds what can be tested off the board: `firmware_version.h` (`FW_VERSION`, `SENSORS_JSON_VERSION`), `sensor_data.h` (`SensorData`), `motor_logic.h` (`clamp_duty()`, `EnableLatch`), `sensors_json.{h,cpp}`. The board build links it; `pio test -e native` builds it for the host with `test/test_core`.
 
 ## Files
 
 | | |
 |---|---|
-| `platformio.ini` | the one environment `wemos_d1_mini32`, library versions, partition table, the erase hook |
+| `platformio.ini` | `wemos_d1_mini32` (the default env: library versions, partition table, the erase hook) and `native` (host unit tests) |
 | `partitions.csv` | nvs 20 KB, otadata 8 KB, app0 3 MB, spiffs 960 KB |
 | `pre_upload_erase.py` | SCons pre-upload hook: `esptool.py erase_flash` on PlatformIO's resolved port |
 | `include/secrets.h.example` | the template for the gitignored `include/secrets.h` |
 | `check.sh`, `tools/check_sensors_contract.py` | every check in one command |
+| `tools/embed_chartjs.py`, `include/chartjs_gz.h` | the pinned, sha256-verified, gzipped Chart.js and its generator (the header is generated; do not edit) |
+| `lib/beskar_core/`, `test/test_core/` | the host-testable logic and its Unity tests (`[env:native]`) |
 | `ESP32.code-workspace` | VS Code workspace for this folder only |
-| `test/`, `lib/` | PlatformIO's empty test and private-library folders |

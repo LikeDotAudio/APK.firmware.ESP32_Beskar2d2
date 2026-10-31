@@ -100,6 +100,8 @@ void setup() {
   // Initialize Serial communication FIRST, to get debug output as early as possible
   Serial.begin(115200);
   Serial.println("--- Starting ESP32 Circuit Control ---");
+  Serial.print("Firmware version: ");
+  Serial.println(FW_VERSION);
   Serial.println("SETUP: Serial communication initialized.");
 
   // Flag to track overall system readiness

@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include "common.h"
+#include "motor_logic.h"
 
 bool init_l298_hbridge() { // MODIFIED to return bool
   Serial.print("L298_INIT: Initializing L298 H-Bridge Pins...");
@@ -33,7 +34,7 @@ void set_l298_motor1(int speed, bool forward) { // speed 0-255
     digitalWrite(L298_IN2_PIN, HIGH);
   }
   // Set speed (PWM)
-  ledcWrite(L298_M1_CHANNEL, constrain(speed, 0, 255)); // the one range check (see driver_bldc_motor.cpp)
+  ledcWrite(L298_M1_CHANNEL, clamp_duty(speed)); // the one range check (see driver_bldc_motor.cpp)
 }
 
 void set_l298_motor2(int speed, bool forward) { // speed 0-255
@@ -46,5 +47,5 @@ void set_l298_motor2(int speed, bool forward) { // speed 0-255
     digitalWrite(L298_IN4_PIN, HIGH);
   }
   // Set speed (PWM)
-  ledcWrite(L298_M2_CHANNEL, constrain(speed, 0, 255)); // the one range check (see driver_bldc_motor.cpp)
+  ledcWrite(L298_M2_CHANNEL, clamp_duty(speed)); // the one range check (see driver_bldc_motor.cpp)
 }

@@ -4,36 +4,34 @@
 #
 # Every check this firmware has, in one command:   ./check.sh
 #
-#   1. tools/check_sensors_contract.py  — the GET /sensors JSON vs. the page that reads it
-#                                         (needs only python3; always runs)
-#   2. pio run -e wemos_d1_mini32       — the firmware compiles (needs PlatformIO)
-#   3. pio test -e wemos_d1_mini32 --without-uploading --without-testing
-#                                       — builds any test/ suites; there are none yet
+#   1. tools/check_sensors_contract.py   the /sensors keys vs. the page that reads them  (python3)
+#   2. tools/embed_chartjs.py --check    the embedded Chart.js un-gzips to its pinned sha256 (python3)
+#   3. pio test -e native                Unity tests of lib/beskar_core on the host      (PlatformIO)
+#   4. pio run -e wemos_d1_mini32        the firmware compiles                           (PlatformIO)
 #
-# Without PlatformIO on PATH steps 2-3 are SKIPPED, loudly, and the script still
-# exits non-zero only for a real failure. Install it with `pipx install platformio`.
-# A missing include/secrets.h is staged from secrets.h.example for the build and
-# removed again, so the check never needs (or writes) real credentials.
+# PlatformIO is `pio` on PATH, or the binary named by $PIO. Without it steps 3-4
+# are SKIPPED, loudly, and the exit status is steps 1-2's. Install it with
+# `pipx install platformio`. A missing include/secrets.h is staged from
+# secrets.h.example for the build and removed again, so the check never needs
+# (or writes) real credentials.
 set -u
 cd "$(dirname "$0")"
 failed=0
 
 python3 tools/check_sensors_contract.py || failed=1
+python3 tools/embed_chartjs.py --check || failed=1
 
-if command -v pio >/dev/null 2>&1; then
+PIO="${PIO:-$(command -v pio || true)}"
+if [ -n "$PIO" ] && [ -x "$PIO" ]; then
+  "$PIO" test -e native || failed=1
   staged=""
   if [ ! -f include/secrets.h ]; then
     cp include/secrets.h.example include/secrets.h && staged=1
   fi
-  pio run -e wemos_d1_mini32 || failed=1
-  if ls test/*/ >/dev/null 2>&1; then
-    pio test -e wemos_d1_mini32 --without-uploading --without-testing || failed=1
-  else
-    echo "  pio test: no suites under test/ yet"
-  fi
+  "$PIO" run -e wemos_d1_mini32 || failed=1
   [ -n "$staged" ] && rm -f include/secrets.h
 else
-  echo "⚠ SKIPPED pio run / pio test: PlatformIO is not on PATH (pipx install platformio)"
+  echo "⚠ SKIPPED pio test / pio run: PlatformIO is not on PATH and \$PIO is unset (pipx install platformio)"
 fi
 
 exit $failed

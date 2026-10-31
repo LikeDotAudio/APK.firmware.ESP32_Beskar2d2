@@ -1,0 +1,7 @@
+{
+  "name": "beskar_core",
+  "version": "0.2.0",
+  "description": "Beskar2D2 firmware logic with no Arduino dependency: the duty clamp, the enable latch, the /sensors JSON. Built for the board and for the native unit tests.",
+  "frameworks": "*",
+  "platforms": "*"
+}

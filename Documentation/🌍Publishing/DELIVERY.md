@@ -107,3 +107,6 @@ Each item is one finding in [🔍Audits/ARCHITECTURE-AUDIT.md](../%F0%9F%94%8DAu
 - **Owner decision: on the bus, telemetry only (finding 11)** — `src/bus.cpp` (PubSubClient 2.8): retained `BareMetalTelemetry` tables at the nine DATA.ESP32 module topics under `APK.audio/System/BareMetal/ESP32/<MAC>/`, the heartbeat table `status: online` with a retained `status: offline` Last Will (quality `last_will`), republished every 5 s once SNTP has set the clock; broker, credentials and NTP server in `secrets.h`; nothing subscribed. Topics, node id, rows and ISO time in `lib/beskar_core`, unit-tested; the rows validate against the contracts' schema; `tools/check_bus_topics.py` keeps the module list honest against DATA.ESP32. Not exercised against a live broker: no board is attached.
 - **Owner-acknowledged: the Wi-Fi PSK rotation (finding 1)** — the owner will rotate it; `secrets.h.example` says so.
 - **Documentation** — README, PRINCIPLES, ARCHITECTURE, this page, the audit and the improvements list, written 2026-10-31.
+
+## Releases
+- **Released `2.0.0`, tag `v2.0.0`** (2026-11-01, ROAD-3452, the owner's V2) — no SDK pin; every manifest says 2.0.0; GitHub release `v2.0.0`.

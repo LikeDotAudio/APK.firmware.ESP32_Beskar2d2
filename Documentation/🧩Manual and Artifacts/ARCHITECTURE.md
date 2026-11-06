@@ -12,7 +12,7 @@ REMOTE.Beskar2d2.com  (the droid's site + build record; Software/README.md point
 NODE.BareMetal        (owns firmware in APK.audio; FIRMWARE/ is MCU projects, no shared build)
   └─ FIRMWARE/ESP32_Beskar2d2   ← this repository (submodule)
         │  USB serial: flash + 115200 log
-        │  Wi-Fi: HTTP :80 (control: POST + X-Api-Token)     MQTT :1883 (telemetry only, retained)
+        │  Wi-Fi: HTTP :80 (control: POST + nonce/HMAC)     MQTT :1883 (telemetry only, retained)
         ▼                                                    ▼
    a browser on the same network                      the APK.audio broker (DATABUS.Broker.MQTT)
 ```
@@ -59,7 +59,7 @@ PWM is the ESP32 LEDC peripheral at 5 kHz, 8 bit; the drivers clamp every duty t
 | `POST /emergency_stop` | disable + brake BLDC, stop both L298 motors |
 | `POST /calibrate_imu` | re-run the MPU6050 calibration (blocks the loop while it samples) |
 
-Reads are `GET` and need nothing. Every `POST` route starts with `authorised()`: a `GET` there is `405` (`Allow: POST`); then `api_token_ok(API_TOKEN, X-Api-Token)` (`lib/beskar_core/src/api_token.h`: exact match, compared over the full length of both strings, and always false when `API_TOKEN` is empty or the example's `change-me`) or `401`. `WebServer` keeps only the headers it was told to (`collectHeaders`), so `X-Api-Token` is registered in `setup_web_server()`. The page sends the header from a token field it keeps in `localStorage`.
+Reads are `GET` and need nothing. Every `POST` route starts with `authorised()`: a `GET` there is `405` (`Allow: POST`); then `api_auth_ok()` (`lib/beskar_core/src/api_auth.h`) or `401`: the `X-Api-Nonce` must be one `GET /nonce` issued (`handleNonce()`, 16 bytes of `esp_random()`, a table of 8 slots, oldest evicted, 30 s TTL) and is spent on first use whatever the outcome; `X-Api-Mac` must equal hex HMAC-SHA256(`API_TOKEN`, nonce `\n` canonical uri), compared in constant time. The canonical uri is `server.uri()` then `?name=value&…` for each argument in order with decoded values (`canonical_uri()`, skipping WebServer's `plain` body arg). It is always false when `API_TOKEN` is empty or the example's `change-me` (`api_token_configured()`). SHA-256/HMAC are header-only (`hmac_sha256.h`) so the same code runs natively in `test/test_auth` (RFC 4231 vectors); the page's JS twin `beskarHmacHex()` is checked against the same vectors by `tools/check_page_hmac.mjs`. `WebServer` keeps only the headers it was told to (`collectHeaders`), so both headers are registered in `setup_web_server()`.
 
 `/sensors` adds keys without a bump; renaming or removing one bumps `SENSORS_JSON_VERSION`. `tools/check_sensors_contract.py` checks that every `data.<key>` the page reads is a key the formatter emits.
 

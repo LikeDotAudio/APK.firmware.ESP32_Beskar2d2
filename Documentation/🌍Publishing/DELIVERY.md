@@ -8,6 +8,10 @@ How the firmware is built, checked, flashed and where it lands.
 
 A firmware image flashed over USB onto one ESP32 board (`wemos_d1_mini32`) inside the Beskar2D2 droid. There is no container, no site and no release artifact: the source in this repository, at the commit the NODE.BareMetal submodule pointer names, is the delivered thing. Nothing deploys it automatically.
 
+## 3.0.0 — the token stays on the board (2026-11-05, root ROAD-3534)
+
+Breaking for every control client: `X-Api-Token` is gone. A control `POST` carries `X-Api-Nonce` (from `GET /nonce`, single use, 30 s) and `X-Api-Mac` = hex HMAC-SHA256(token, nonce `\n` uri); README §Safety has the curl recipe. `FW_VERSION` was still `0.3.0` under the `v2.0.0` tag; it is now `3.0.0`. Checks: `test/test_auth` (13 native tests, RFC 4231 vectors), `tools/check_page_hmac.mjs` (the page's JS agrees), both in `./check.sh` and CI.
+
 ## Build
 
 ```sh

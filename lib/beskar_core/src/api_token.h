@@ -1,6 +1,7 @@
 #pragma once
-// The check every state-changing HTTP route makes (src/webpage.cpp): the
-// request's X-Api-Token header against API_TOKEN from the gitignored secrets.h.
+// Whether API_TOKEN (the gitignored secrets.h) is usable at all. The request
+// check itself is api_auth_ok() in api_auth.h (nonce + HMAC, ROAD-3534);
+// api_token_ok() is the plain comparison it no longer uses on the wire.
 #include <stddef.h>
 #include <string.h>
 

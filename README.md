@@ -10,7 +10,7 @@ The body-controller firmware for **Beskar2D2**, the full-size astromech droid wh
 | **Source** | `src/` (entry `src/main.cpp`; pins, addresses and mux channels in `src/common.h`), `include/` |
 | **Repository** | private `LikeDotAudio/APK.firmware.ESP32_Beskar2d2`, mounted in the APK.audio monorepo as the NODE.BareMetal submodule `FIRMWARE/ESP32_Beskar2d2` |
 | **Version** | `FW_VERSION` in `lib/beskar_core/src/firmware_version.h` (now `0.3.0`), printed at boot and returned in `/sensors` as `fw` |
-| **HTTP** (`:80`) | reads, `GET`, no token: `/` (the control page), `/chart.min.js` (Chart.js, served from flash), `/sensors` (JSON, shape `v: 1`). Control, `POST` + `X-Api-Token`: `/bldc`, `/l298_m1`, `/l298_m2`, `/set_param`, `/action`, `/emergency_stop`, `/calibrate_imu` |
+| **HTTP** (`:80`) | reads, `GET`, no token: `/` (the control page), `/chart.min.js` (Chart.js, served from flash), `/sensors` (JSON, shape `v: 1`). `GET /nonce` (single-use, for the next control). Control, `POST` + `X-Api-Nonce`/`X-Api-Mac`: `/bldc`, `/l298_m1`, `/l298_m2`, `/set_param`, `/action`, `/emergency_stop`, `/calibrate_imu` |
 | **On the APK.audio bus** | telemetry only: retained `BareMetalTelemetry` tables under `APK.audio/System/BareMetal/ESP32/<MAC>/…` (the DATA.ESP32 module topics), status `online` with an `offline` Last Will at `…/identity/heartbeat`. It subscribes to nothing; control stays HTTP (see [ARCHITECTURE](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/ARCHITECTURE.md)) |
 
 **Wiki:** [Documentation/README.md](Documentation/README.md) — principles, architecture, delivery, the audit.
@@ -53,10 +53,13 @@ The page works without internet: Chart.js 3.9.1 is embedded gzipped in `include/
 
 ## Safety
 
-Every route that moves anything is a `POST` that must carry `X-Api-Token: <API_TOKEN>`; a missing or wrong token gets `401`, a `GET` gets `405`. A board built with the example's `change-me` (or an empty token) refuses every write. The page asks for the token once and keeps it in that browser's `localStorage`. By the owner's decision this includes `/emergency_stop`: **without the token the page cannot stop the motors** — cutting power is the stop that needs no token. The token travels in clear over plain HTTP, so it keeps out the rest of the network, not someone capturing its traffic.
+Every route that moves anything is a `POST` that proves it holds `API_TOKEN` **without sending it** (since 3.0.0, root ROAD-3534): it fetches a nonce from `GET /nonce` (single use, good for 30 s, at most 8 outstanding) and sends `X-Api-Nonce: <nonce>` with `X-Api-Mac: <hex HMAC-SHA256(API_TOKEN, nonce + "\n" + uri)>`, where `uri` is the path then each query argument in order (`/set_param?type=bldc_speed&value=150`). A missing, used, expired or wrong proof gets `401`, a `GET` gets `405`. A board built with the example's `change-me` (or an empty token) refuses every write. The page asks for the token once, keeps it in that browser's `localStorage` and computes the MAC itself (plain JS SHA-256, since `crypto.subtle` does not exist on `http://`). By the owner's decision this includes `/emergency_stop`: **without the token the page cannot stop the motors** — cutting power is the stop that needs no token. The token never crosses the wire, and a captured request cannot be replayed (its nonce is spent). The traffic itself is still plain HTTP: someone on the path can read the telemetry, and can drop or delay a request, but cannot forge, alter or repeat one.
 
 ```sh
-curl -X POST -H "X-Api-Token: $TOKEN" "http://<ip>/emergency_stop"
+U=/emergency_stop
+N=$(curl -s "http://<ip>/nonce")
+M=$(printf '%s\n%s' "$N" "$U" | openssl dgst -sha256 -hmac "$TOKEN" -r | cut -d' ' -f1)
+curl -X POST -H "X-Api-Nonce: $N" -H "X-Api-Mac: $M" "http://<ip>$U"
 ```
 
 <!-- wiki:smoke -->

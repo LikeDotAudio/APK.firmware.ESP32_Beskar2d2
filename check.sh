@@ -6,6 +6,7 @@
 #
 #   1. tools/check_sensors_contract.py   the /sensors keys vs. the page that reads them  (python3)
 #   2. tools/embed_chartjs.py --check    the embedded Chart.js un-gzips to its pinned sha256 (python3)
+#   2b. tools/check_page_hmac.mjs         the page's HMAC twin agrees with lib/beskar_core   (node)
 #   +  tools/check_bus_topics.py         (APK_PARITY=1 only) bus modules vs. DATA.ESP32's manifests
 #   3. pio test -e native                Unity tests of lib/beskar_core on the host      (PlatformIO)
 #   4. pio run -e wemos_d1_mini32        the firmware compiles                           (PlatformIO)
@@ -21,6 +22,11 @@ failed=0
 
 python3 tools/check_sensors_contract.py || failed=1
 python3 tools/embed_chartjs.py --check || failed=1
+if command -v node >/dev/null; then
+  node tools/check_page_hmac.mjs || failed=1
+else
+  echo "⚠ SKIPPED tools/check_page_hmac.mjs: node is not on PATH"
+fi
 # Opt-in, because it reads another repository: APK_PARITY=1 in a monorepo checkout.
 if [ "${APK_PARITY:-}" = "1" ]; then
   python3 tools/check_bus_topics.py "${APK_DATA_ESP32:-../../../DATA/DATA.ESP32/SRC}" || failed=1

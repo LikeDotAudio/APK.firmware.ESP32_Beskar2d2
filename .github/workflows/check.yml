@@ -1,0 +1,24 @@
+# Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
+# MIT Licence. Full text in LICENSE at the root.
+#
+# CI is ./check.sh, nothing more: the /sensors contract, the embedded Chart.js
+# pin, the native Unity tests and the firmware build. PlatformIO is installed
+# here so steps 3-4 run instead of being skipped.
+name: check
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+      - run: pip install platformio
+      - run: ./check.sh

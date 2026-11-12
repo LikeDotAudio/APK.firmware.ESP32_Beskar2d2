@@ -4,9 +4,9 @@
 """The /sensors contract, checked without a compiler.
 
 GET /sensors is written by format_sensors_json() in lib/beskar_core/src/sensors_json.cpp,
-one `field_*(w, "key", ...)` call per key; the page src/webpage.cpp serves reads it
-as `data.<key>`. Nothing typed ties the two: rename a key on one side and the page
-shows `undefined`, silently. This check reads both sides and fails when the page
+one `field_*(w, "key", ...)` call per key; the page the board serves (web/, joined
+by tools/embed_page.py) reads it as `data.<key>`. Nothing typed ties the two:
+rename a key on one side and the page shows `undefined`, silently. This check reads both sides and fails when the page
 reads a key the formatter does not emit, a key is emitted twice, or the shape
 version "v" is missing. Keys emitted but never read by the page are listed as a
 note, not a failure. (test/test_core checks the document itself, natively.)
@@ -18,23 +18,20 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-SOURCE = REPO / "src" / "webpage.cpp"
+sys.path.insert(0, str(REPO / "tools"))
+from embed_page import assemble  # noqa: E402 — the page exactly as it is served
 FORMATTER = REPO / "lib" / "beskar_core" / "src" / "sensors_json.cpp"
 
 
 def main():
-    text = SOURCE.read_text()
     formatter = FORMATTER.read_text()
     body = formatter[formatter.index("int format_sensors_json("):]
     emitted = re.findall(r'field_\w+\(\s*w\s*,\s*"(\w+)"', body)
     if not emitted:
         print(f"✗ no field_*() calls found in {FORMATTER.name}")
         return 1
-    page = re.search(r'R"rawliteral\((.*?)\)rawliteral"', text, re.S)
-    if not page:
-        print(f"✗ the served page (R\"rawliteral(...)\") not found in {SOURCE.name}")
-        return 1
-    read = set(re.findall(r"\bdata\.(\w+)", page.group(1))) - {"labels", "datasets"}
+    page = assemble()
+    read = set(re.findall(r"\bdata\.(\w+)", page)) - {"labels", "datasets"}
     failed = 0
     dupes = sorted({k for k in emitted if emitted.count(k) > 1})
     if dupes:

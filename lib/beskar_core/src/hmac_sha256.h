@@ -1,7 +1,7 @@
 #pragma once
 // SHA-256 (FIPS 180-4) and HMAC-SHA256 (RFC 2104), header-only and portable,
 // so the control-route check (api_auth.h) runs the same code on the board and
-// in `pio test -e native`. The page's JavaScript twin (src/webpage.cpp,
+// in `pio test -e native`. The page's JavaScript twin (web/app.js,
 // beskarHmacHex) is checked against the same RFC 4231 vectors.
 #include <stddef.h>
 #include <stdint.h>

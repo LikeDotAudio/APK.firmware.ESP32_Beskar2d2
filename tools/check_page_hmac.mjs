@@ -1,9 +1,9 @@
 // Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
 // MIT Licence. Full text in LICENSE at the root.
 //
-// The page's beskarHmacHex / canonicalUri (src/webpage.cpp) must agree with
+// The page's beskarHmacHex / canonicalUri (web/app.js) must agree with
 // lib/beskar_core/src/hmac_sha256.h + api_auth.h, or every control is a 401.
-// Pulls the functions out of the raw literal and checks them against the
+// Pulls the functions out of the page script and checks them against the
 // RFC 4231 #2, a key longer than a block (vs. python3 hmac) and the
 // vector test/test_auth uses.   node tools/check_page_hmac.mjs
 import { readFileSync } from 'node:fs';
@@ -11,10 +11,10 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const src = readFileSync(join(here, '..', 'src', 'webpage.cpp'), 'utf8');
+const src = readFileSync(join(here, '..', 'web', 'app.js'), 'utf8');
 const start = src.indexOf('function beskarSha256(');
 const end = src.indexOf('async function control(');
-if (start < 0 || end < 0) { console.error('✗ beskarSha256 / control() not found in src/webpage.cpp'); process.exit(1); }
+if (start < 0 || end < 0) { console.error('✗ beskarSha256 / control() not found in web/app.js'); process.exit(1); }
 const location = { href: 'http://192.0.2.1/' };
 const { beskarHmacHex, canonicalUri } = new Function('location',
   src.slice(start, end) + '; return { beskarHmacHex, canonicalUri };')(location);

@@ -6,3 +6,6 @@
 
 # Wi-Fi credentials — see include/secrets.h.example
 include/secrets.h
+
+# Python bytecode (tools/check_sensors_contract.py imports tools/embed_page.py)
+__pycache__/

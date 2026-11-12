@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32 Robot Control</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="/chart.min.js"></script>
+</head>
+<body class="bg-gray-100 p-2">
+    <div class="container">
+        <div class="mb-4 text-center">
+            <button id="emergencyStopBtn" class="btn btn-emergency" onclick="emergencyStop()">EMERGENCY STOP</button>
+        </div>
+        <h1 class="text-2xl font-bold text-center text-gray-800 mb-4">ESP32 Robot Control Panel</h1>
+        <p class="text-center text-gray-700 mb-4">Firmware <span id="fwVersion">?</span></p>
+        <div class="card">
+            <label for="apiToken" class="block text-gray-700 text-sm font-bold mb-1">API token (kept in this browser and never sent: each control carries a one-time HMAC of it)</label>
+            <input id="apiToken" type="password" autocomplete="off" style="width:100%;box-sizing:border-box;padding:0.375rem" oninput="saveToken(this.value)">
+            <p id="tokenStatus" class="text-sm text-gray-700"></p>
+        </div>
+
+        <!-- General Sensor Data -->
+        <div class="card">
+            <h2 class="text-lg font-semibold text-gray-700 mb-2">General Sensor Data</h2>
+            <h3 class="text-base font-semibold text-gray-700 mb-2">Accelerometer Data</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                <div><strong>Accel X:</strong> <span id="accelX">0.01</span> G</div>
+                <div><strong>Accel Y:</strong> <span id="accelY">-0.01</span> G</div>
+                <div><strong>Accel Z:</strong> <span id="accelZ">0.00</span> G</div>
+            </div>
+            <h3 class="text-base font-semibold text-gray-700 mb-2 mt-2">Gyroscope Data</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                <div><strong>Gyro X:</strong> <span id="gyroX">-0.03</span> d/s</div>
+                <div><strong>Gyro Y:</strong> <span id="gyroY">0.01</span> d/s</div>
+                <div><strong>Gyro Z:</strong> <span id="gyroZ">0.39</span> d/s</div>
+            </div>
+            <h3 class="text-base font-semibold text-gray-700 mb-2 mt-2">Proximity and Temperature</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                <div><strong>Front Proximity:</strong> <span id="frontProximity">0.0</span> cm</div>
+                <div><strong>Rear Proximity:</strong> <span id="rearProximity">0.0</span> cm</div>
+                <div><strong>Temperature:</strong> <span id="temperature">0.0</span> °C</div>
+            </div>
+            <div class="mt-2 text-center">
+                <button id="calibrateImuBtn" class="btn btn-blue" onclick="calibrateImu()">Calibrate IMU</button>
+            </div>
+        </div>
+
+        <!-- Graphs Section -->
+        <div class="card">
+            <h2 class="text-lg font-semibold text-gray-700 mb-2">Sensor Data Graphs</h2>
+            <div class="chart-container">
+                <canvas id="accelChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <canvas id="gyroChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <canvas id="proximityChart"></canvas>
+            </div>
+        </div>
+
+        <!-- BLDC Motor Control -->
+        <div class="card">
+            <h2 class="text-lg font-semibold text-gray-700 mb-2">BLDC Motor Control</h2>
+            <div class="flex items-center space-x-2 mb-2">
+                <button id="bldcToggleBtn" class="btn btn-blue" onclick="toggleBldcEnable()">Toggle Enable</button>
+                <button id="bldcForwardBtn" class="btn btn-green" onclick="setBldcDirection(true)">Forward</button>
+                <button id="bldcReverseBtn" class="btn btn-red" onclick="setBldcDirection(false)">Reverse</button>
+                <button id="bldcBrakeBtn" class="btn btn-red" onclick="applyBldcBrake()">Apply Brake</button>
+                <button id="bldcReleaseBrakeBtn" class="btn btn-green" onclick="releaseBldcBrake()">Release Brake</button>
+            </div>
+            <div class="mb-2">
+                <label for="bldcSpeed" class="block text-gray-700 text-sm font-bold mb-1">BLDC Speed:</label>
+                <input type="range" id="bldcSpeed" min="0" max="255" value="0" class="slider" onchange="setBldcSpeed(this.value)">
+                <span id="bldcSpeedValue" class="text-gray-700 ml-1">0</span>
+            </div>
+            <h3 class="text-base font-semibold text-gray-700 mb-2">BLDC Sensor Data</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mb-2">
+                <div><strong>Hall A:</strong> <span id="hallA">0</span></div>
+                <div><strong>Hall B:</strong> <span id="hallB">0</span></div>
+                <div><strong>Hall C:</strong> <span id="hallC">0</span></div>
+                <div><strong>BLDC RPM:</strong> <span id="bldcRPM">0</span></div>
+            </div>
+            <h3 class="text-base font-semibold text-gray-700 mb-2">BLDC Power Data</h3>
+            <table class="table-auto">
+                <thead>
+                    <tr>
+                        <th>Voltage (V)</th>
+                        <th>Current (A)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td id="bldcVoltage">0.00</td>
+                        <td id="bldcCurrent">0.00</td>
+                    </tr>
+                </tbody>
+            </table>
+            <h3 class="text-base font-semibold text-gray-700 mb-2">24 V Supply</h3>
+            <table class="table-auto">
+                <thead>
+                    <tr>
+                        <th>Voltage (V)</th>
+                        <th>Current (A)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td id="power24vVoltage">0.00</td>
+                        <td id="power24vCurrent">0.00</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- L298 H-Bridge Control -->
+        <div class="card">
+            <h2 class="text-lg font-semibold text-gray-700 mb-2">L298 H-Bridge Control</h2>
+            <div class="mb-4">
+                <h3 class="text-base font-semibold text-gray-700 mb-2">Motor 1</h3>
+                <div class="flex items-center space-x-2 mb-2">
+                    <button id="m1StopBtn" class="btn btn-blue" onclick="setL298Motor1(0, true)">M1 STOP</button>
+                    <button id="m1FwdBtn" class="btn btn-green" onclick="setL298Motor1(1, true)">M1 FWD</button>
+                    <button id="m1RevBtn" class="btn btn-red" onclick="setL298Motor1(1, false)">M1 REV</button>
+                </div>
+                <div class="mb-2">
+                    <label for="l298M1Speed" class="block text-gray-700 text-sm font-bold mb-1">Motor 1 Speed:</label>
+                    <input type="range" id="l298M1Speed" min="0" max="255" value="0" class="slider" onchange="setL298MotorSpeed(1, this.value)">
+                    <span id="l298M1SpeedValue" class="text-gray-700 ml-1">0</span>
+                </div>
+                <h3 class="text-base font-semibold text-gray-700 mb-2">Motor 1 Power Data</h3>
+                <table class="table-auto">
+                    <thead>
+                        <tr>
+                            <th>Voltage (V)</th>
+                            <th>Current (A)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td id="hbridge1Voltage">0.00</td>
+                            <td id="hbridge1Current">0.00</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div>
+                <h3 class="text-base font-semibold text-gray-700 mb-2">Motor 2</h3>
+                <div class="flex items-center space-x-2 mb-2">
+                    <button id="m2StopBtn" class="btn btn-blue" onclick="setL298Motor2(0, true)">M2 STOP</button>
+                    <button id="m2FwdBtn" class="btn btn-green" onclick="setL298Motor2(1, true)">M2 FWD</button>
+                    <button id="m2RevBtn" class="btn btn-red" onclick="setL298Motor2(1, false)">M2 REV</button>
+                </div>
+                <div class="mb-2">
+                    <label for="l298M2Speed" class="block text-gray-700 text-sm font-bold mb-1">Motor 2 Speed:</label>
+                    <input type="range" id="l298M2Speed" min="0" max="255" value="0" class="slider" onchange="setL298MotorSpeed(2, this.value)">
+                    <span id="l298M2SpeedValue" class="text-gray-700 ml-1">0</span>
+                </div>
+                <h3 class="text-base font-semibold text-gray-700 mb-2">Motor 2 Power Data</h3>
+                <table class="table-auto">
+                    <thead>
+                        <tr>
+                            <th>Voltage (V)</th>
+                            <th>Current (A)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td id="hbridge2Voltage">0.00</td>
+                            <td id="hbridge2Current">0.00</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- API Help Section -->
+        <div class="card">
+            <h2 class="text-lg font-semibold text-gray-700 mb-2">API Help</h2>
+            <p class="text-base text-gray-700 mb-2">Every control route is a <code>POST</code> proving the API token without sending it: <code>GET /nonce</code> (single use, 30 s), then <code>X-Api-Nonce: &lt;nonce&gt;</code> and <code>X-Api-Mac: hex HMAC-SHA256(token, nonce + "\n" + uri)</code>, where uri is the path and its query in order. Otherwise the board answers 401. Reads (<code>GET /sensors</code>, this page) need no token. Example: <code>U='/set_param?type=bldc_speed&amp;value=150'; N=$(curl -s http://[IP]/nonce); M=$(printf '%s\n%s' "$N" "$U" | openssl dgst -sha256 -hmac "$TOKEN" -r | cut -d' ' -f1); curl -X POST -H "X-Api-Nonce: $N" -H "X-Api-Mac: $M" "http://[IP]$U"</code></p>
+            <h3 class="text-base font-semibold text-gray-700 mb-2">Set Parameters</h3>
+            <ul class="text-sm text-gray-700">
+                <li>Set BLDC Speed: <code>POST /set_param?type=bldc_speed&value=150</code> (0-255)</li>
+                <li>Set L298 Motor 1 Speed: <code>POST /set_param?type=l298_m1_speed&value=200</code> (0-255)</li>
+                <li>Set L298 Motor 2 Speed: <code>POST /set_param?type=l298_m2_speed&value=200</code> (0-255)</li>
+            </ul>
+            <h3 class="text-base font-semibold text-gray-700 mb-2">Trigger Actions</h3>
+            <ul class="text-sm text-gray-700">
+                <li>Emergency Stop: <code>POST /action?command=emergency_stop</code></li>
+                <li>Calibrate IMU: <code>POST /action?command=calibrate_imu</code></li>
+                <li>Enable BLDC: <code>POST /action?command=bldc_enable</code></li>
+                <li>Disable BLDC: <code>POST /action?command=bldc_disable</code></li>
+                <li>Set BLDC Forward: <code>POST /action?command=bldc_forward</code></li>
+                <li>Set BLDC Reverse: <code>POST /action?command=bldc_reverse</code></li>
+                <li>Apply BLDC Brake: <code>POST /action?command=bldc_brake_apply</code></li>
+                <li>Release BLDC Brake: <code>POST /action?command=bldc_brake_release</code></li>
+                <li>Stop L298 Motor 1: <code>POST /action?command=l298_m1_stop</code></li>
+                <li>Set L298 Motor 1 Forward: <code>POST /action?command=l298_m1_forward</code></li>
+                <li>Set L298 Motor 1 Reverse: <code>POST /action?command=l298_m1_reverse</code></li>
+                <li>Stop L298 Motor 2: <code>POST /action?command=l298_m2_stop</code></li>
+                <li>Set L298 Motor 2 Forward: <code>POST /action?command=l298_m2_forward</code></li>
+                <li>Set L298 Motor 2 Reverse: <code>POST /action?command=l298_m2_reverse</code></li>
+            </ul>
+            <p class="text-sm text-gray-700">Note: Replace [IP] with the actual IP address shown in the Serial monitor during setup.</p>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

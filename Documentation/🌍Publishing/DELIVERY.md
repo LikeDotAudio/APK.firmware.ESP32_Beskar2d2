@@ -112,5 +112,11 @@ Each item is one finding in [🔍Audits/ARCHITECTURE-AUDIT.md](../%F0%9F%94%8DAu
 - **Owner-acknowledged: the Wi-Fi PSK rotation (finding 1)** — the owner will rotate it; `secrets.h.example` says so.
 - **Documentation** — README, PRINCIPLES, ARCHITECTURE, this page, the audit and the improvements list, written 2026-10-31.
 
+## Delivered 2026-11-12
+
+From this repository's own commits (the commit message is the record):
+
+- The control page moves out of webpage.cpp into web/, embedded at build (ROAD-3773) (`4d49955`)
+
 ## Releases
 - **Released `2.0.0`, tag `v2.0.0`** (2026-11-01, ROAD-3452, the owner's V2) — no SDK pin; every manifest says 2.0.0; GitHub release `v2.0.0`.

@@ -8,5 +8,6 @@ How to use it and how it is built.
 | Page | What |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture — ESP32_Beskar2d2 |
+| [INTERFACES.md](INTERFACES.md) | APK.firmware.ESP32_Beskar2d2 — interfaces and deployment |
 | [SMOKE.md](SMOKE.md) | Smoke test — ESP32_Beskar2d2 |
 <!-- /wiki:index -->

@@ -41,6 +41,10 @@ Payload: an array of `BareMetalTelemetry` rows `{node, key, value, unit?, qualit
 
 All in `src/common.h`: I2C 21/22; TCA9548A `0x70`; OLED `0x3C`; MPU6050 `0x68`; INA219 `0x40`, `0x41`; BLDC PWM 13, DIR 25, BRAKE 26, STOP 27; L298 12/14/23 and 32/33/15; Hall 36/39/34.
 
+## Tools
+
+- `tools/check_bus_topics.py [DATA.ESP32/SRC]` compares the `BUS_MODULE_*` names with the DATA.ESP32 manifest. The argument, or `APK_DATA_ESP32`, gives that folder. With no folder the check is skipped and passes (`tools/check_bus_topics.py:43-47`).
+
 ## External standards
 
 HTTP/1.1, HMAC-SHA256 (RFC 4231 vectors in `test/test_auth`), MQTT 3.1.1, ISO 8601 UTC, and the monorepo `contracts/` family `bareMetal`.

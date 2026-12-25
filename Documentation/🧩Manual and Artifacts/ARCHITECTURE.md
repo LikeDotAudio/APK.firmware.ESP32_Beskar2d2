@@ -49,7 +49,7 @@ PWM is the ESP32 LEDC peripheral at 5 kHz, 8 bit; the drivers clamp every duty t
 
 | Path | Effect |
 |---|---|
-| `GET /` | the control page (HTML/CSS/JS in a raw string literal), with the API-token field |
+| `GET /` | the control page (`web/`, embedded as `include/webpage_html.h` by `tools/embed_page.py`), with the API-token field |
 | `GET /chart.min.js` | Chart.js 3.9.1 from flash (`include/chartjs_gz.h`, gzipped PROGMEM, `Content-Encoding: gzip`), so the page needs no internet |
 | `GET /sensors` | JSON written by `format_sensors_json()` — `v` (shape version, 1), `fw` (`FW_VERSION`), then 21 readings including the 24 V supply (`power24vVoltage`, `power24vCurrent`); a NaN reading is `null`. The page polls it |
 | `POST /bldc?speed=&direction=forward\|reverse&enable=toggle&brake=apply\|release` | BLDC control |

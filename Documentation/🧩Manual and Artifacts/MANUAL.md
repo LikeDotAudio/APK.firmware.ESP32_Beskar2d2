@@ -38,7 +38,7 @@ This picture shows the top of the page. It comes from the files in `web/`, with 
 
 ![The control page with the emergency stop button, token field, sensor values, and charts](../%F0%9F%93%B8Shots/control-page.png)
 
-*The page `web/index.html`, served on a local computer with the embedded Chart.js. No board was connected.*
+*The page `web/index.html`, served on a local computer with the embedded Chart.js. The computer had no connected board.*
 
 ## Stop without the page
 
